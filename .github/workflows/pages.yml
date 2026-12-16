@@ -1,0 +1,34 @@
+name: Publish
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Refresh ZDM data, or fall back to the committed copy
+        run: |
+          if ! (python3 scripts/fetch_data.py && npm test); then
+            echo "::warning::Could not refresh ZDM data, publishing the committed copy."
+            git checkout -- site/data
+            npm test
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

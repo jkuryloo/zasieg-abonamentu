@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zasięg abonamentu parkingowego w Warszawie</title>
+<meta name="description" content="Wpisz adres zameldowania i zobacz na mapie, które ulice obejmuje abonament rejonowy za 30 zł, a które obszarowy za 600 zł. Strona nieoficjalna, bez płatności.">
+<meta name="theme-color" content="#15152b">
+<meta property="og:title" content="Zasięg abonamentu parkingowego w Warszawie">
+<meta property="og:description" content="Wpisz adres i zobacz na mapie, które ulice obejmuje abonament za 30 zł, a które ten za 600 zł.">
+<meta property="og:locale" content="pl_PL">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/poltawski-nowy-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#report">Przejdź do raportu</a>
+<header class="notice">
+  <p><strong>Nie sprzedajemy abonamentów i&nbsp;nie zbieramy płatności.</strong>
+  <span>To nieoficjalna mapa. Abonament kupisz w&nbsp;serwisie Zarządu Dróg Miejskich (ZDM): <a href="https://abonamentzdomu.zdm.waw.pl/">abonamentzdomu.zdm.waw.pl</a></span></p>
+</header>
+
+<main>
+  <section class="search" aria-labelledby="title">
+    <h1 id="title">Zasięg abonamentu parkingowego w&nbsp;Warszawie</h1>
+    <form id="form" role="search" autocomplete="off">
+      <label for="address">Adres zameldowania</label>
+      <p id="hint">Ulica i numer domu, na przykład Filtrowa 62.</p>
+      <div class="field">
+        <input id="address" type="text" enterkeyhint="search" spellcheck="false" role="combobox" aria-autocomplete="list"
+          aria-expanded="false" aria-controls="suggestions" aria-describedby="hint message">
+        <button type="submit">Pokaż zasięg</button>
+        <ul id="suggestions" role="listbox" aria-label="Pasujące adresy" hidden></ul>
+      </div>
+      <p id="message" role="alert"></p>
+    </form>
+  </section>
+
+  <section class="map" aria-label="Mapa">
+    <div id="map"></div>
+    <ul id="legend" class="legend" aria-label="Legenda mapy"></ul>
+  </section>
+
+  <section id="report" class="report" aria-label="Raport" tabindex="-1">
+    <noscript><p>Ta strona potrzebuje JavaScriptu. Bez niego zasięg sprawdzisz na <a href="https://zdm-warszawa.maps.arcgis.com/apps/webappviewer/index.html?id=0519d5af98484ed88416acbfeb1ff819">mapie ZDM</a>.</p></noscript>
+  </section>
+</main>
+<p id="live" class="sr-only" role="status"></p>
+<script>
+  // browsers block modules on file://
+  function showLoadError() {
+    document.querySelector("#map").innerHTML = '<p class="no-map"></p>';
+    document.querySelector("#map p").textContent = location.protocol === "file:"
+      ? "Mapa nie działa po otwarciu pliku prosto z dysku. Uruchom w folderze projektu: python -m http.server 8000 -d site, a potem otwórz http://localhost:8000."
+      : "Strona się nie wczytała. Odśwież ją albo sprawdź połączenie z internetem.";
+  }
+</script>
+<script type="module" src="app.js" onerror="showLoadError()"></script>
+</body>
+</html>
