@@ -56,6 +56,19 @@ function formatHectares(x) {
 
 let data = null;
 let map = null;
+
+const METERS_ZOOM = 14;
+const metersNote = el("p", { hidden: true });
+const metersToggle = el("input", { type: "checkbox", onchange: () => {
+  refreshLegend();
+  map?.then((m) => m?.updateMeters());
+} });
+function refreshLegend() {
+  const focused = document.activeElement === metersToggle;
+  renderLegend(state && { isLocal: state.permit === "local", code: state.code, reach: state[state.permit] });
+  if (focused) metersToggle.focus();
+}
+const metersRow = el("li", { class: "toggle" }, el("label", {}, metersToggle, "Pokaż parkomaty"), metersNote);
 let state = null;
 
 function shapeDrawings(point, shape, b39 = []) {
@@ -192,7 +205,7 @@ function sources() {
   const date = new Date(data.meta.fetched + "T12:00").toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" });
   return el("footer", { class: "sources block" },
     el("p", {}, "Strona nieoficjalna, niezwiązana z ZDM ani z miastem. O zasięgu abonamentu rozstrzyga ZDM."),
-    el("p", {}, `Adresy, obszary i miejsca dla mieszkańców pochodzą z publicznych map ZDM, pobranych ${date}. Adresu szuka Twoja przeglądarka i nigdzie go nie wysyła. Tło mapy pochodzi z serwera OpenFreeMap, który widzi, jaki fragment miasta oglądasz.`),
+    el("p", {}, `Adresy, obszary, miejsca dla mieszkańców i parkomaty pochodzą z publicznych map ZDM, pobranych ${date}. Adresu szuka Twoja przeglądarka i nigdzie go nie wysyła. Tło mapy pochodzi z serwera OpenFreeMap, który widzi, jaki fragment miasta oglądasz.`),
     el("ul", {}, [["Abonament rejonowy", "local"], ["Abonament obszarowy", "area"], ["Uchwała (PDF)", "resolution"], ["Mapa ZDM, rejonowy", "localMap"], ["Mapa ZDM, obszarowy", "areaMap"]]
       .map(([text, key]) => el("li", {}, link(LINKS[key], text)))));
 }
@@ -495,10 +508,17 @@ async function createMap() {
     { layout: { "text-field": "200 m", "text-font": ["Poltawski"], "text-size": 20, "text-offset": [0, -0.75], "text-allow-overlap": true } });
 
   const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10 });
+  const meterLayers = ["meters-virtual", "meters"];
+  // both leave handlers come first, so moving from one layer to the other keeps the popup
+  view.on("mouseleave", "b35", () => popup.remove());
+  view.on("mouseleave", meterLayers, () => popup.remove());
   view.on("mousemove", "b35", ({ features: [{ properties: p }], lngLat }) => {
     popup.setLngLat(lngLat).setText(`${p.street}, B-35 nr ${p.number}, ${plural(p.spots, "miejsce", "miejsca", "miejsc")}`).addTo(view);
   });
-  view.on("mouseleave", "b35", () => popup.remove());
+  view.on("mousemove", meterLayers, ({ features: [{ properties: p, geometry }] }) => {
+    popup.setLngLat(geometry.coordinates).setText([`Parkomat ${p.virtual ? "wirtualny " : ""}${p.number}`, p.address].filter(Boolean).join(", ")).addTo(view);
+  });
+  view.on("zoomend", () => updateMetersNote());
   view.on("click", (e) => pickOnMap(e.lngLat));
 
   const canvas = view.getCanvas();
@@ -510,6 +530,40 @@ async function createMap() {
   const setData = (id, ...features) => view.getSource(id).setData(collection(...features));
   const setVisible = (id, visible) => view.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
   let frame = 0;
+  let meters = null;
+
+  async function loadMeters() {
+    const response = await fetch("data/meters.json");
+    if (!response.ok) throw new Error(`meters: ${response.status}`);
+    view.addSource("meters", { type: "geojson", data: await response.json() });
+    const add = (id, filter, paint) => addLayer(id, "meters", "circle", paint, { filter, minzoom: METERS_ZOOM });
+    add("meters-virtual", ["get", "virtual"], { "circle-radius": byZoom(14, 3.5, 18, 9), "circle-color": "#fff", "circle-stroke-color": INK, "circle-stroke-width": byZoom(14, 1.2, 18, 2.5) });
+    add("meters", ["!", ["get", "virtual"]], { "circle-radius": byZoom(14, 2.8, 18, 7), "circle-color": INK, "circle-stroke-color": "#fff", "circle-stroke-width": 1 });
+  }
+
+  function updateMetersNote() {
+    metersNote.textContent = "Przybliż mapę, żeby je zobaczyć.";
+    metersNote.hidden = !metersToggle.checked || view.getZoom() >= METERS_ZOOM;
+  }
+
+  async function updateMeters() {
+    updateMetersNote();
+    if (!metersToggle.checked && !meters) return;
+    try {
+      await (meters ??= loadMeters());
+    } catch (e) {
+      console.error(e);
+      meters = null;
+      metersToggle.checked = false;
+      refreshLegend();
+      metersNote.textContent = "Parkomaty się nie wczytały. Spróbuj ponownie.";
+      metersNote.hidden = false;
+      return announce(metersNote.textContent);
+    }
+    for (const id of meterLayers) setVisible(id, metersToggle.checked);
+    popup.remove();
+    announce(metersToggle.checked ? `Parkomaty włączone. ${metersNote.hidden ? "" : metersNote.textContent}` : "Parkomaty wyłączone.");
+  }
 
   function drawCircle(point, radius, covered) {
     const shape = circle(point, radius), edge = shape[0][0];
@@ -533,6 +587,7 @@ async function createMap() {
   }
 
   return {
+    updateMeters,
     show({ place, permit, code, local, area }, isNewPlace) {
       const isLocal = permit === "local", reach = isLocal ? local : area;
       marker.getElement().textContent = place.number ?? "";
@@ -586,6 +641,11 @@ function renderLegend(shown) {
     } else if (reach.b39.length) add(zone("#ffe86b"), "Strefa B-39, w której zaparkujesz");
     if (reach.b39Doubtful.length) add(hatched, `Strefa B-39 nr ${numbersOf(reach.b39Doubtful)}, prawo do postoju niepewne`);
     if (reach.b39Nearby.length) add(hatched, `Strefa B-39 nr ${numbersOf(reach.b39Nearby)}, do której nie masz prawa`);
+  }
+  rows.push(metersRow);
+  if (metersToggle.checked) {
+    add(`<circle cx="15" cy="10" r="6" fill="${INK}"/>`, "Parkomat");
+    add(`<circle cx="15" cy="10" r="6.5" fill="#fff" stroke="${INK}" stroke-width="2"/>`, "Parkomat wirtualny");
   }
   $("#legend").replaceChildren(...rows);
 }

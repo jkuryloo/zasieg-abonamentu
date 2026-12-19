@@ -22,7 +22,7 @@ Przed publikacją GitHub pobiera świeże dane ZDM i uruchamia testy. Jeśli co�
 
 ## Dane
 
-`python scripts/fetch_data.py` pobiera te same publiczne warstwy, z których korzystają mapy ZDM ([rejonowy](https://zdm-warszawa.maps.arcgis.com/apps/webappviewer/index.html?id=0519d5af98484ed88416acbfeb1ff819), [obszarowy](https://zdm-warszawa.maps.arcgis.com/apps/webappviewer/index.html?id=4d58269de749400b9b4b5d53fe942226)). Są w nich adresy z przypisanym obszarem, granice strefy i obszarów oraz miejsca dla mieszkańców przy znakach B-35 (zakaz postoju) i B-39 (strefa ograniczonego postoju). Pliki trafiają do `site/data`.
+`python scripts/fetch_data.py` pobiera te same publiczne warstwy, z których korzystają mapy ZDM ([rejonowy](https://zdm-warszawa.maps.arcgis.com/apps/webappviewer/index.html?id=0519d5af98484ed88416acbfeb1ff819), [obszarowy](https://zdm-warszawa.maps.arcgis.com/apps/webappviewer/index.html?id=4d58269de749400b9b4b5d53fe942226)). Są w nich adresy z przypisanym obszarem, granice strefy i obszarów oraz miejsca dla mieszkańców przy znakach B-35 (zakaz postoju) i B-39 (strefa ograniczonego postoju), a także parkomaty fizyczne i wirtualne. Te ostatnie włącza przełącznik w legendzie, a widać je dopiero po przybliżeniu. Pliki trafiają do `site/data`.
 
 ## Zasady
 
