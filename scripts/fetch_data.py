@@ -15,6 +15,7 @@ LAYERS = {
     "b39": "B39/FeatureServer/0",
     "b35": "B35/FeatureServer/0",
     "addresses": "Adresy_2025/FeatureServer/0",
+    "meters": "parkomaty/FeatureServer/0",
 }
 TARGET = pathlib.Path(__file__).resolve().parent.parent / "site" / "data"
 
@@ -91,19 +92,25 @@ def main():
     assert len(codes) >= 60 and total > 17000 and len(raw["b35"]) > 700 and len(raw["b39"]) >= 10, "suspiciously little data"
     assert len(skipped) < 50, f"addresses without an area: {len(skipped)}"
 
+    # the other statuses are meters that are switched off or removed
+    meters = [f for f in raw["meters"] if clean(f["properties"]["status"]) in ("AKTYWNY", "WIRTUALNY")]
+    virtual = sum(clean(f["properties"]["status"]) == "WIRTUALNY" for f in meters)
+    assert virtual > 1000 and len(meters) - virtual > 1000, f"suspiciously few meters: {len(meters)}, {virtual} virtual"
+
     output = {
         "addresses": addresses,
         "areas": collection(raw["areas"], lambda p: {"code": clean(p["nr_rejonu"])}),
         "zone": collection(raw["zone"], lambda p: {}),
         "b35": collection(raw["b35"], lambda p: {"number": clean(p["NR"]), "street": clean(p["Ulica"]), "spots": p["Liczba_miejsc"] or 0}),
         "b39": collection(raw["b39"], lambda p: {"number": clean(p["NR"])}),
+        "meters": collection(meters, lambda p: {"number": clean(p["numer_2"]), "address": clean(p["adres"]), "virtual": clean(p["status"]) == "WIRTUALNY"}),
         "meta": {"fetched": datetime.date.today().isoformat()},
     }
     TARGET.mkdir(parents=True, exist_ok=True)
     for name, content in output.items():
         (TARGET / f"{name}.json").write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"OK: {total} addresses, {len(addresses)} streets, {len(codes)} areas, {len(raw['b35'])} B-35 sections, "
-          f"{len(raw['b39'])} B-39 zones. Skipped addresses: {skipped}. Unknown codes: {unknown}")
+          f"{len(raw['b39'])} B-39 zones, {len(meters)} meters ({virtual} virtual). Skipped addresses: {skipped}. Unknown codes: {unknown}")
 
 
 if __name__ == "__main__":
